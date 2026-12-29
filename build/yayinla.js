@@ -6,5 +6,9 @@ const v = `v${require('../package.json').version}`;
 if (out('git status --porcelain')) throw new Error('Önce değişiklikleri commit et.');
 run('npm test'); run('git push');
 if (out(`git ls-remote --tags origin ${v}`)) throw new Error(`${v} zaten yayınlanmış, package.json içindeki sürümü artır.`);
-run('npx electron-builder --win --publish always', { env: { ...process.env, GH_TOKEN: out('gh auth token') } });
+run('npm run paketle');
+// Önce taslak: bütün dosyalar yüklenmeden kimse yarım sürüm görmez.
+const files = ['LoL-Asistan-Kurulum.exe', 'LoL-Asistan-Kurulum.exe.blockmap', 'latest.yml'].map((f) => `"dist/kurulum/${f}"`).join(' ');
+run(`gh release create ${v} ${files} --draft --target ${out('git rev-parse HEAD')} --title "LoL Asistan ${v.slice(1)}" --generate-notes`);
+run(`gh release edit ${v} --draft=false --latest`);
 console.log(`${v} yayınlandı. Açık uygulamalar en geç üç saat içinde indirir.`);
