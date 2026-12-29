@@ -33,6 +33,7 @@ function settingsView() {
       h('div', { className: 'set' }, h('span', {}, h('strong', {}, 'Panel yerleri'), h('span', { className: 'dim small' }, 'Üst şeridinden tutup taşı. Ctrl+Shift+H hepsini gizler ve geri getirir.')), h('button', { 'aria-pressed': String(S.moving), onclick: () => api.act('moving', !S.moving) }, S.moving ? 'Yerlerini kaydet' : 'Yerlerini ayarla'))),
     h('section', {}, h('h2', {}, 'Uygulama'),
       row('Oyunla birlikte açıl', 'Bilgisayar açılınca arka planda bekler, LoL istemcisi açılınca görünür. Kapatınca saatin yanındaki simgede durur.', s.autoStart, (on) => api.act('autoStart', on)),
+      row('Maç özetini göster', 'Maç bitince pencere öne gelir ve nasıl oynadığını özetler.', s.summary, (on) => api.act('summary', on)),
       row('Hep üstte tut', 'Pencere diğer programların önünde kalır.', s.onTop, (on) => api.act('onTop', on)),
       h('div', { className: 'set' }, h('span', {}, h('strong', {}, 'Örnek maç'), h('span', { className: 'dim small' }, 'Seçim ekranını ve panelleri maça girmeden gösterir.')), h('button', { onclick: () => { page = null; api.act('demo', true); } }, 'Örnek maçla dene')),
       h('div', { className: 'set' }, h('span', {}, h('strong', {}, 'Oyun verisi'), h('span', { className: 'dim small' }, `Yama ${S.patch || '…'}, kaynak OP.GG`)), h('span', { className: 'pair' }, h('button', { onclick: () => api.act('opgg') }, "OP.GG'yi aç"), h('button', { onclick: () => api.act('refresh') }, 'Veriyi yenile')))),
@@ -111,11 +112,18 @@ function builds() {
     h('div', { className: 'options', role: 'group', 'aria-label': 'Build seçenekleri' }, list.map((x) => h('button', { className: 'option', 'aria-pressed': String(x.id === o.id), title: x.note, onclick: () => api.act('buildPick', x.id) }, h('span', {}, x.name), h('span', { className: 'icons' }, ids(x).map((n) => img(cat.items[n])))))),
     h('p', { className: 'dim small' }, o.id === 'match' && !S.rec.profile.n ? 'Rakipler belli oldukça değişir.' : o.note), live ? livePlan(o) : detail(o.build, o.id === 'match'));
 }
+// Başlangıç eşyası: rakibe göre seçilir, nedeni yazar.
+const cap = (t) => t[0].toLocaleUpperCase('tr') + t.slice(1);
+function starter() {
+  const s = S.rec.starter; if (!s) return null; const icons = (ids) => h('div', { className: 'icons sm' }, ids.map((i) => img(cat.items[i])), h('span', {}, cat.items[ids[0]]?.name));
+  return [h('div', { className: 'row' }, h('span', {}, 'Başlangıç'), h('div', {}, icons(s.ids), s.why && h('p', { className: 'small why-text' }, cap(s.why) + '.'), s.games > 0 && h('p', { className: 'dim small' }, `OP.GG, dünya geneli ${nf.format(s.games)} maç`))),
+    s.alt && h('div', { className: 'row' }, h('span', {}, 'Ya da'), h('div', { className: 'icons sm' }, icons(s.alt.ids), h('span', { className: 'dim small' }, `oynayanların ${p0(s.alt.share)} kadarı`)))];
+}
 function detail(b, main) {
   const it = (i) => img(cat.items[i], b.reasons[i] ? 'why' : ''); const why = Object.entries(b.reasons);
   return [b.play > 0 && h('p', { className: 'dim small' }, `İlk eşyaların kazanma oranı ${pct(b.winRate)}, ${nf.format(b.play)} maç.`),
     main && b.thin && S.rec.opponent && h('p', { className: 'dim small' }, 'Bu eşleşmede az maç var; genel build temel alındı, son eşyalar takıma göre seçildi.'),
-    h('div', { className: 'row' }, h('span', {}, 'Başlangıç'), h('div', { className: 'icons sm' }, b.starter.map((i) => img(cat.items[i])))),
+    starter(),
     b.boots && h('div', { className: 'row' }, h('span', {}, 'Bot'), h('div', { className: 'icons' }, it(b.boots), h('span', {}, cat.items[b.boots].name))),
     h('div', { className: 'row' }, h('span', {}, 'Ana eşyalar'), h('div', { className: 'icons core' }, b.core.map((i, n) => [n > 0 && h('span', { className: 'arrow', 'aria-hidden': 'true' }, '›'), it(i)]))),
     b.late.length > 0 && h('div', { className: 'row' }, h('span', {}, 'Son eşyalar'), h('div', { className: 'icons' }, b.late.map(it))),
@@ -144,7 +152,7 @@ function runes() {
 const inGame = () => ['InProgress', 'Reconnect'].includes(S.phase) && !S.demo;
 function livePlan(o) {
   const n = o.next && cat.items[o.next];
-  return [n && h('p', {}, 'Sıradaki: ', h('strong', {}, n.name), o.missing == null ? '' : o.missing === 0 ? ', altının yetiyor' : `, ${nf.format(o.missing)} altın eksik`),
+  return [o.start ? starter() : n && h('p', {}, 'Sıradaki: ', h('strong', {}, n.name), o.missing == null ? '' : o.missing === 0 ? ', altının yetiyor' : `, ${nf.format(o.missing)} altın eksik`),
     h('div', { className: 'icons live' }, o.order.map((x) => h('div', { className: `slot ${x.have ? 'have' : ''} ${x.id === o.next ? 'next' : ''}` }, img(cat.items[x.id]), x.have && h('b', {}, '✓')))),
     o.reasons?.length > 0 && h('ul', { className: 'why-list' }, o.reasons.map((r) => h('li', {}, h('strong', {}, cat.items[r.id].name), `: ${r.text}`)))];
 }
@@ -167,9 +175,9 @@ function draw() {
   const err = S.error || (S.ctx && S.recError);
   if (S.ctx && !hadCtx) page = null; hadCtx = !!S.ctx;
   const body = cat && page ? [settingsView()] : !cat ? [h('div', { className: 'idle' }, h('h1', {}, 'Oyun verisi indiriliyor'), h('p', {}, 'İlk açılışta birkaç saniye sürer.'))]
-    : !S.ctx ? (S.profile && !S.unsupported ? profileView() : [idle()]) : [arena(), h('div', { className: 'col' }, fullscreenNote(), foes(), picks()), h('div', { className: 'col' }, champion())];
+    : !S.ctx ? (S.summary && S.profile?.review?.id === S.summary ? [summaryView()] : S.profile && !S.unsupported ? profileView() : [idle()]) : [arena(), h('div', { className: 'col' }, fullscreenNote(), foes(), picks()), h('div', { className: 'col' }, champion())];
   document.getElementById('top').replaceChildren(...header());
-  main.className = `${page ? 'page' : ''} ${!page && (S.ctx || (S.profile && !S.unsupported)) ? 'two' : ''} ${S.loading ? 'loading' : ''}`;
+  main.className = `${page || (S.summary && !S.ctx) ? 'page' : ''} ${!page && !(S.summary && !S.ctx) && (S.ctx || (S.profile && !S.unsupported)) ? 'two' : ''} ${S.loading ? 'loading' : ''}`;
   main.replaceChildren(...(err ? [h('p', { className: 'note', role: 'alert', style: { gridColumn: '1 / -1' } }, err)] : []), ...body);
   document.getElementById('foot').replaceChildren(h('span', {}, `Sürüm ${S.version || ''}`), h('span', {}, `Yama ${S.patch || '…'}`), h('span', {}, S.updatedAt ? `Güncellendi ${new Date(S.updatedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : ''), h('span', {}, 'Veri: OP.GG'));
   if (focus >= 0) document.querySelectorAll('button,input')[focus]?.focus({ preventScroll: true });

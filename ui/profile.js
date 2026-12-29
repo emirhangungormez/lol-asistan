@@ -59,11 +59,28 @@ const REVIEW = {
   kp: ['Kavgalara katılım', p0, () => 'Haritada kavga başlayınca dalgayı itip takımına katıl.'],
   gold: ['Rakibe altın farkı', (x) => `${x >= 0 ? '+' : '−'}${nf.format(Math.abs(Math.round(x)))}`, () => 'İlk 10 dakikada riskli takasa girme, minyonla dengede kal.'],
 };
-function lastGame(r) {
-  if (!r) return null; const f = r.rows.find((x) => x.kind === r.focus);
-  return h('section', { className: 'last' }, h('div', { className: 'bar' }, h('h2', {}, 'Son maçın'), h('span', { className: 'dim small' }, `${LANES[r.role] || ''}, ${Math.round(r.dur / 60)} dk`)),
+const BUILDS = { popular: 'En çok kullanılan', match: 'Bu maça göre', damage: 'En çok hasar', winning: 'En çok kazanan', sturdy: 'Dayanıklı' };
+const GOAL = { deaths: (k) => `30 dakikada en çok ${Math.max(1, Math.round(k.target))} ölüm`, cs: (k) => `dakikada ${one(k.target)} minyon`, kp: (k) => `kavgaların ${p0(k.target)} kadarına katılma`, gold: (k) => `rakibe karşı en az ${REVIEW.gold[1](k.target)} altın` };
+function summaryView() {
+  const r = S.profile.review; const k = r.kept;
+  return h('div', { className: 'settings' }, h('h1', { className: r.win ? 'good' : 'bad' }, r.win ? 'Kazandın' : 'Kaybettin'),
+    k && h('p', { className: 'kept' }, h('strong', { className: k.done ? 'good' : 'bad' }, k.done ? 'Hedefini tutturdun: ' : 'Hedef bu kez olmadı: '), `${GOAL[k.kind](k)}, sen ${REVIEW[k.kind][1](k.now)}.`),
+    lastGame(r, 'Bu maç'), buildResults(),
+    h('div', {}, h('button', { className: 'primary', onclick: () => api.act('closeSummary') }, 'Profilime dön')));
+}
+// Seçtiğin build'ler sende nasıl sonuç veriyor?
+function buildResults() {
+  const l = S.profile.builds; if (!l?.length) return null;
+  return h('section', {}, h('h2', {}, "Build'lerin sonuçları"), h('table', {}, h('thead', {}, h('tr', {}, ['Build', 'Maç', 'Kazanma'].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', {}, l.map((b) => h('tr', {}, h('td', {}, BUILDS[b.id]), h('td', {}, String(b.n)), h('td', { className: b.n >= 10 ? tone(b.w / b.n) : 'dim' }, p0(b.w / b.n)))))),
+    l.every((b) => b.n < 10) && h('p', { className: 'dim small' }, "Oranlar birkaç maçta çok oynar; karşılaştırmak için build başına en az 10 maç gerek."));
+}
+function lastGame(r, title = 'Son maçın') {
+  if (!r) return null; const f = r.rows.find((x) => x.kind === r.focus); const b = r.build;
+  return h('section', { className: 'last' }, h('div', { className: 'bar' }, h('h2', {}, title), h('span', { className: 'dim small' }, `${LANES[r.role] || ''}, ${Math.round(r.dur / 60)} dk`)),
     h('div', { className: 'lastline' }, img(C(r.champ)), h('div', {}, h('strong', { className: r.win ? 'good' : 'bad' }, r.win ? 'Galibiyet' : 'Mağlubiyet'), h('span', {}, `${C(r.champ).name}${r.opp ? `, rakip ${C(r.opp).name}` : ''}`)), h('strong', { className: 'big' }, `${r.k} / ${r.d} / ${r.a}`)),
     r.rows.length > 0 && h('table', { className: 'cmp' }, h('thead', {}, h('tr', {}, ['', 'Bu maç', 'Ortalaman'].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', {}, r.rows.map((x) => h('tr', {}, h('td', {}, REVIEW[x.kind][0]), h('td', { className: x.z >= 0.5 ? 'good' : x.z <= -0.5 ? 'bad' : '' }, h('strong', {}, REVIEW[x.kind][1](x.now))), h('td', { className: 'dim' }, REVIEW[x.kind][1](x.avg)))))),
+    b?.done > 0 && h('p', { className: 'dim small' }, b.played ? `"${BUILDS[b.pick]}" build'iyle oynadın.` : `"${BUILDS[b.pick]}" seçiliydi ama eşyaların çoğu farklıydı, sonuçlara katılmadı.`),
+    !r.rows.length && h('p', { className: 'dim small' }, 'Bu koridorda 10 maçı geçince kendi ortalamanla karşılaştırma başlar.'),
     f && h('p', { className: 'goal' }, h('strong', {}, 'Sıradaki maçta: '), REVIEW[f.kind][2](f)));
 }
 const SORT = { n: ['Maç', (c) => c.n], wr: ['Kazanma', (c) => (c.w + 5) / (c.n + 10)], kda: ['KDA', (c) => c.kda] };
@@ -96,7 +113,7 @@ function profileView() {
   ];
   const right = [
     !d.n ? h('p', { className: 'dim' }, 'Bu koridorda kayıtlı maçın yok.') : [
-      champTable(d),
+      champTable(d), buildResults(),
       h('section', {}, h('div', { className: 'bar' }, h('h2', {}, 'Son maçlar'), h('span', { className: 'dim small' }, `Son ${P.form.length} maçta ${P.form.filter((x) => x.win).length} galibiyet`)), h('div', { className: 'form', role: 'img', 'aria-label': 'Son maçların sonuçları, soldan sağa eskiden yeniye' }, P.form.slice().reverse().map((x) => h('i', { className: x.win ? 'w' : 'l', title: `${C(x.champ).name}, ${x.win ? 'galibiyet' : 'mağlubiyet'}` }))), h('div', { className: 'games' }, d.recent.map((g) => h('div', { className: `game ${g.win ? 'win' : 'loss'}` }, h('strong', { className: g.win ? 'good' : 'bad' }, g.win ? 'Galibiyet' : 'Mağlubiyet'), img(C(g.champ)), h('span', { className: 'dim small' }, 'vs'), g.opp ? img(C(g.opp)) : h('span'), h('span', {}, `${g.k} / ${g.d} / ${g.a}`), h('span', { className: 'dim small' }, `${LANES[g.role] || ''}, ${Math.round(g.dur / 60)} dk, ${ago(g.at)}`))))),
     ],
   ];

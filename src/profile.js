@@ -35,7 +35,7 @@ function toRecord(g, puuid, isBoots) {
 }
 
 class Profile {
-  constructor(dir) { this.dir = dir; this.games = []; this.key = null; this.info = null; }
+  constructor(dir, log = null) { this.log = log; this.dir = dir; this.games = []; this.key = null; this.info = null; }
 
   async sync(lcu, isBoots) {
     const me = await lcu.get('/lol-summoner/v1/current-summoner');
@@ -62,13 +62,14 @@ class Profile {
     fs.mkdirSync(this.dir, { recursive: true });
     fs.writeFileSync(this.file() + '.yeni', JSON.stringify(this.games)); fs.renameSync(this.file() + '.yeni', this.file());
   }
+  lastReview(g) { const r = review(g); return r && { ...r, build: this.log?.of(r.id) || null }; }
   file() { return path.join(this.dir, `maclar-${this.key}.json`); }
   view() {
     const g = this.games.filter((x) => !x.remake);
     const part = (l) => ({ all: summarize(l), lanes: Object.fromEntries(ALL.map((r) => [r, summarize(l.filter((x) => x.role === r))])) });
     const month = Date.now() - 30 * 86400e3;
     const everything = part(g);
-    return { ...this.info, ...everything, periods: { all: everything, month: part(g.filter((x) => x.at >= month)), last: part(g.slice(0, 20)) }, oldest: g.at(-1)?.at || null, form: g.slice(0, 20).map((x) => ({ win: x.win, champ: x.champ })), review: review(g) };
+    return { ...this.info, ...everything, periods: { all: everything, month: part(g.filter((x) => x.at >= month)), last: part(g.slice(0, 20)) }, oldest: g.at(-1)?.at || null, form: g.slice(0, 20).map((x) => ({ win: x.win, champ: x.champ })), review: this.lastReview(g), builds: this.log ? this.log.results(g) : [] };
   }
 }
 
@@ -98,11 +99,13 @@ function summarize(l) {
 }
 
 // Son maçı, aynı koridordaki önceki maçların ortalamasıyla kıyaslar.
-function review(g) {
+function review(g, again = true) {
   const last = g[0]; if (!last) return null;
   const before = g.slice(1).filter((x) => x.role === last.role).slice(0, 100);
-  const base = { win: last.win, champ: last.champ, opp: last.opp, role: last.role, at: last.at, dur: last.dur, k: last.k, d: last.d, a: last.a };
+  const base = { id: last.id, win: last.win, champ: last.champ, opp: last.opp, role: last.role, at: last.at, dur: last.dur, k: last.k, d: last.d, a: last.a };
   if (before.length < 10) return { ...base, rows: [] };
+  // Bir önceki maçta verilen hedef bu maçta tuttu mu? (aynı koridordaysa)
+  const prev = again && g[1]?.role === last.role ? review(g.slice(1), false) : null;
   // Ölüm maç uzadıkça artar; 30 dakikaya oranlanır.
   const f = { deaths: (x) => x.d / x.dur * 1800, cs: (x) => x.cs / (x.dur / 60), kp: (x) => (x.k + x.a) / Math.max(1, x.kills), gold: (x) => x.goldDiff };
   const rows = Object.entries(f).map(([kind, fn]) => {
@@ -110,7 +113,9 @@ function review(g) {
     const now = fn(last); return { kind, now, avg, z: (kind === 'deaths' ? -1 : 1) * (now - avg) / sd };
   }).filter((r) => r.kind !== 'gold' || last.opp);
   const worst = rows.slice().sort((a, b) => a.z - b.z)[0];
-  return { ...base, n: before.length, rows, focus: worst && worst.z <= -0.5 ? worst.kind : null };
+  const goal = prev?.focus && prev.rows.find((r) => r.kind === prev.focus); const now = goal && rows.find((r) => r.kind === goal.kind);
+  const kept = now ? { kind: goal.kind, target: goal.avg, now: now.now, done: goal.kind === 'deaths' ? now.now <= Math.max(1, Math.round(goal.avg)) : now.now >= goal.avg } : null;
+  return { ...base, n: before.length, rows, kept, focus: worst && worst.z <= -0.5 ? worst.kind : null };
 }
 
 // Kendi maçlarında kazanma oranını gerçekten ayıran şeyler. Fark küçükse ya da maç azsa söylenmez.

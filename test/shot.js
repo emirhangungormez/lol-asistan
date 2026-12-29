@@ -17,7 +17,7 @@ app.once('browser-window-created', (_e, w) => {
     w.setContentSize(+width, Math.min((await js('document.documentElement.scrollHeight')) + 10, 2400));
     while (!(await js('[...document.images].every(i=>i.complete)')) && Date.now() < end) await wait(100);
     await wait(400);
-    console.log(name, 'hazır:', process.argv.includes('--ayar') ? await js("document.querySelectorAll('.switch').length === 8") : await js(ready), 'yatay taşma:', await js('document.documentElement.scrollWidth-innerWidth'), 'kırık resim:', await js('[...document.images].filter(i=>!i.naturalWidth).length'));
+    console.log(name, 'hazır:', process.argv.includes('--ayar') ? await js("document.querySelectorAll('.switch').length === 9") : await js(ready), 'yatay taşma:', await js('document.documentElement.scrollWidth-innerWidth'), 'kırık resim:', await js('[...document.images].filter(i=>!i.naturalWidth).length'));
     fs.writeFileSync(path.join(out, `${name}.png`), (await w.webContents.capturePage()).toPNG()); app.quit();
   });
 });

@@ -315,6 +315,11 @@ async function recommend(ctx, { st, opgg }) {
       const usual = g ? null : meta[position].filter((x) => x.champion !== me.en).sort((x, y) => y.play - x.play)[0]?.champion;
       const wide = usual ? await opgg.guide(me.en, usual, position).catch(() => null) : null;
       out.options = require('./builds').buildOptions({ popular: out.popular, counter: out.counterBuild, g, wide, a, champ: me, enemies: enemies.map((e) => e.champ), items: st.items, p, slots: slotsFor(position) });
+      const { chooseStarter, similarFoes } = require('./starter');
+      const start = (similar) => { out.starter = chooseStarter({ g, a, items: st.items, me, foe: opp?.champ || null, keystone: opp?.keystone, similar }); if (out.starter) for (const b of [out.popular, out.counterBuild, ...out.options.map((o) => o.build)]) if (b) b.starter = out.starter.ids; };
+      start([]);
+      // Benzer rakiplerin verisi birkaç istek sürer; öneriler onu beklemez, gelince başlangıç eşyası güncellenir. (Arayüze gönderilmez.)
+      if (opp) Object.defineProperty(out, 'widen', { enumerable: false, value: async () => { const all = await Promise.all(similarFoes(opp.champ, me, meta[position], st.byEn).map((c) => opgg.guide(me.en, c.en, position).catch(() => null))); start(all.flatMap((x) => x?.starter || [])); } });
       out.tip = woundsTip(out.counterBuild, me, a.damage_type, st.items, p);
       out.runes = chooseRunes(g, a, p, opp && { name: opp.champ.name, keystone: opp.keystone });
       out.foeKeystone = opp?.keystone || null;

@@ -97,3 +97,4 @@ main.page { justify-items: center; } .settings { width: 100%; max-width: 640px; 
 .foe img, .pick img, .cname img, .game img, .best img, .lastline img { object-view-box: inset(7%); }
 .steps { padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; } .steps ::marker { color: var(--dim); }
 .link { background: none; border: 0; border-radius: 2px; padding: 0; color: var(--mine); text-decoration: underline; text-underline-offset: 3px; } .link:hover { background: none; color: var(--text); }
+.why-text { color: var(--gold); margin-top: 4px; } .kept { font-size: 15px; margin-top: -22px; }

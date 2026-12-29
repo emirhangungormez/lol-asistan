@@ -11,12 +11,13 @@ const { applyRunes } = require('./src/runes');
 const { Profile } = require('./src/profile');
 const { Importer, KEY, GAP } = require('./src/riot');
 const { matchOrder, popularOrder, BootMemory } = require('./src/livebuild');
-const { pickOf } = require('./src/builds');
+const { BuildLog } = require('./src/buildlog');
+const { pickOf, NAMES } = require('./src/builds');
 const { Updater } = require('./src/updater');
 const { Presence } = require('./src/presence');
 const { applySpells, applyItems } = require('./src/loadout');
 
-let win; let st; let profile; let profileAt = 0; let profileBusy = false;
+let buildLog; let win; let st; let profile; let profileAt = 0; let profileBusy = false;
 const panels = {};
 let cache; let opgg; let tracker; let settings; let timer;
 const lcu = new Lcu();
@@ -135,12 +136,26 @@ function syncPanels() {
   }
 }
 
+// Oynanan maç: bitince özeti açılır. Maç kaydı istemciye birkaç saniye sonra düştüğü için bir süre sık bakılır.
+let game = null; let ended = null; let gameAsked = 0;
+async function followGame(phase, ctx) {
+  if (['InProgress', 'Reconnect'].includes(phase)) {
+    if (!ctx || state.unsupported || (game && !game.over) || Date.now() - gameAsked < 5000) return;
+    gameAsked = Date.now(); const id = (await lcu.tryGet('/lol-gameflow/v1/session'))?.gameData?.gameId;
+    if (id) { game = { id }; ended = null; }
+  } else if (game && phase !== 'GameStart') { ended = { id: game.id, until: Date.now() + 4 * 60e3 }; game = null; profileAt = Math.min(profileAt, Date.now() - 3 * 60e3); }
+}
+function showSummary() {
+  if (!ended) return;
+  if (state.profile?.review?.id === ended.id) { state.summary = ended.id; ended = null; if (settings.summary && !win.isVisible()) win.showInactive(); if (settings.summary) win.moveTop(); } else if (Date.now() > ended.until) ended = null;
+}
+
 // Profil: maçta değilken 3 dakikada bir, yeni maç var mı diye bakar.
 async function syncProfile(phase) {
-  if (profileBusy || !st || !lcu.creds || ['ChampSelect', 'InProgress', 'Reconnect', 'GameStart'].includes(phase) || Date.now() - profileAt < 3 * 60e3) return;
+  if (profileBusy || !st || !lcu.creds || ['ChampSelect', 'InProgress', 'Reconnect', 'GameStart'].includes(phase) || Date.now() - profileAt < (ended ? 10e3 : 3 * 60e3)) return;
   profileBusy = true; profileAt = Date.now();
   try { state.profile = await profile.sync(lcu, (i) => !!st.items[i]?.tags.includes('Boots')); state.profileError = null; } catch (e) { state.profileError = e.message; profileAt = Date.now() - 2.5 * 60e3; } finally { profileBusy = false; }
-  push();
+  showSummary(); push();
 }
 
 // Eski maçları indirme. Anahtar Windows'un şifrelemesiyle saklanır, iş bitince ya da geçersizse silinir.
@@ -245,6 +260,8 @@ async function tick() {
       state.gold = ctx.gold ?? null;
       state.cards = ctx.cards ? bootMemory.apply(ctx.cards, st.items, ctx.me, state.gold || 0, ctx.time || 0) : null;
     } else { state.ctx = null; state.cards = null; }
+    if (ctx) state.summary = null;
+    if (!state.demo) await followGame(p.phase, ctx);
     updateOrder();
     syncProfile(p.phase);
     resumeImport();
@@ -266,7 +283,8 @@ function updateOrder() {
   const slots = slotsFor(rec.position);
   const foes = state.ctx.enemies.map((e) => state.cards[e.id]).filter(Boolean).map((c) => ({ name: st.champs[c.id].name, items: c.items }));
   const list = (rec.options || []).map(({ build, ...o }) => ({ ...o, ...(o.id === 'match' ? matchOrder(build, rec.team, foes, have(build), state.gold, st.items, slots) : popularOrder(build, have(build), state.gold, st.items)) }));
-  state.order = list.length ? { list, pick: pickOf(list, settings.buildPick).id } : null;
+  state.order = list.length ? { list, pick: pickOf(list, settings.buildPick).id, starter: rec.starter || null } : null;
+  if (game && state.order && !state.demo) { const o = rec.options.find((x) => x.id === state.order.pick); buildLog.note(game.id, o.id, o.build, mine.items, st.items); }
 }
 
 async function compute(eff, phase) {
@@ -279,6 +297,8 @@ async function compute(eff, phase) {
     if (rec.errors.length) setTimeout(() => { if (my === seq) lastKey = ''; }, 8000);
     // Rün yalnızca şampiyon kilitlendikten sonra yazılır; rakip belli oldukça güncellenir.
     if (eff.locked && (phase === 'ChampSelect' || state.demo)) await applyLoadout(false);
+    // Benzer rakiplerin dünya verisi gelince başlangıç eşyası kesinleşir, mağaza seti de tazelenir.
+    rec.widen?.().then(() => { if (my !== seq) return; updateOrder(); push(); if (eff.locked && state.phase === 'ChampSelect') return applyLoadout(false); }).catch(() => {});
   } catch (e) {
     if (my !== seq) return;
     state.recError = `Öneriler alınamadı, yeniden deneniyor. (${e.message})`;
@@ -294,7 +314,7 @@ const actions = {
   preview(v) { ui.preview = Number(v) === ui.preview ? null : Number(v); tick(); },
   async runes() { await applyLoadout(true); },
   async buildPick(v) {
-    if (!['popular', 'match', 'damage', 'winning', 'sturdy'].includes(v)) return;
+    if (!Object.hasOwn(NAMES, v)) return;
     settings.buildPick = v; saveSettings(); updateOrder(); push();
     if (settings.autoItems && state.ctx?.locked && !ui.preview && state.phase === 'ChampSelect') await applyLoadout(true, 'Mağaza seti');
   },
@@ -320,6 +340,8 @@ const actions = {
   importGames(v) { startImport(String(v || '').trim()); },
   stopImport() { importer?.stop(); },
   update() { installUpdate(); },
+  closeSummary() { state.summary = null; push(); },
+  summary(v) { settings.summary = !!v; saveSettings(); push(); },
   riot() { shell.openExternal('https://developer.riotgames.com/'); },
   demo(v) { ui.demo = !!v; tick(); },
   refresh() { cache.clear(); staticAt = 0; profileAt = 0; lastKey = ''; tick(); },
@@ -332,10 +354,10 @@ else {
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
-    settings = { runeMode: 'popular', buildPick: 'popular', autoRunes: true, autoSpells: true, autoItems: true, flashOnD: true, panels: { build: true, duel: true }, panelPos: {}, collapsed: {}, onTop: false, autoStart: false };
+    settings = { runeMode: 'popular', buildPick: 'popular', autoRunes: true, autoSpells: true, autoItems: true, flashOnD: true, panels: { build: true, duel: true }, panelPos: {}, collapsed: {}, onTop: false, autoStart: false, summary: true };
     try { Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); } catch { /* ilk açılış */ }
     cache = new Cache(path.join(app.getPath('userData'), 'veri'));
-    opgg = new Opgg(cache); tracker = new Tracker(lcu, () => st); profile = new Profile(path.join(app.getPath('userData'), 'profil'));
+    opgg = new Opgg(cache); tracker = new Tracker(lcu, () => st); buildLog = new BuildLog(path.join(app.getPath('userData'), 'profil')); profile = new Profile(path.join(app.getPath('userData'), 'profil'), buildLog);
     const hidden = settings.autoStart && (process.argv.includes(HIDDEN) || settings.reopenHidden);
     if (settings.reopenHidden) { delete settings.reopenHidden; saveSettings(); }
     state.version = app.getVersion();

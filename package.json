@@ -1,7 +1,7 @@
 {
   "name": "lol-asistan",
   "productName": "LoL Asistan",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "LoL istemcisini izleyen counter, build ve rün asistanı",
   "main": "main.js",
   "private": true,

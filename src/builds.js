@@ -4,6 +4,7 @@
 const { isFinal, groupOf, suits, offense, compatible, counterBuild } = require('./engine');
 const { norm } = require('./buildorder');
 
+const NAMES = { popular: 'En çok kullanılan', match: 'Bu maça göre', damage: 'En çok hasar', winning: 'En çok kazanan', sturdy: 'Dayanıklı' };
 const LEVEL = 16; const FIGHT = 6;
 const plain = (it) => it.desc.replace(/<br>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const num = (t, re) => Number(t.match(re)?.[1] || 0);
@@ -89,8 +90,8 @@ function sequence(set, firsts, items, value) {
 // main: { popular, counter }. g: rakip eşleşmesi (yoksa null). wide: eşya havuzunu genişleten herhangi bir eşleşme.
 function buildOptions({ popular, counter, g, wide, a, champ, enemies, items, p, slots }) {
   const out = [];
-  if (popular) out.push({ id: 'popular', name: 'En çok kullanılan', note: 'Dünya genelinde en sık alınan sıra.', build: popular });
-  if (counter) out.push({ id: 'match', name: 'Bu maça göre', note: 'Rakip takıma ve eşyalarına göre değişir.', build: counter });
+  if (popular) out.push({ id: 'popular', name: NAMES.popular, note: 'Dünya genelinde en sık alınan sıra.', build: popular });
+  if (counter) out.push({ id: 'match', name: NAMES.match, note: 'Rakip takıma ve eşyalarına göre değişir.', build: counter });
   if (!popular) return out;
   const src = g || wide; const pool = new Map(); const firsts = new Set(); const cores = [].concat(a.core_items || [], src?.core || []);
   // Oyuncuların en az %2'sinin aldığı eşyalar; genel veride zaten yalnızca en yaygınlar var.
@@ -119,17 +120,17 @@ function buildOptions({ popular, counter, g, wide, a, champ, enemies, items, p, 
     const share = (counter?.bootPool || []).map((b) => b.id); const boot = [popular.boots, ...share].filter((i) => items[i]).map((i) => [i, rate(set, i).dmg]).sort((x, y) => y[1] - x[1])[0]?.[0] || popular.boots;
     // En çok kullanılan zaten en yüksek hasarı veriyorsa onun sırası korunur.
     const equal = same(set, usual) || rate(set).dmg < base.dmg * 1.005;
-    add({ id: 'damage', name: 'En çok hasar', note: equal ? 'En çok kullanılan build zaten en yüksek hasarı veriyor.' : 'Dayanıklılığı bırakır, tahmini hasarı en üste çıkarır.' }, equal ? usual : sequence(set, firsts, items, dmg), equal ? popular.boots : boot);
+    add({ id: 'damage', name: NAMES.damage, note: equal ? 'En çok kullanılan build zaten en yüksek hasarı veriyor.' : 'Dayanıklılığı bırakır, tahmini hasarı en üste çıkarır.' }, equal ? usual : sequence(set, firsts, items, dmg), equal ? popular.boots : boot);
   }
   if (g) {
     const w = counterBuild(g, a, items, { n: 0, heal: [], cc: [] }, slots);
-    if (w && !w.thin && !same([...w.core, ...w.late], usual) && !same([...w.core, ...w.late], [...counter.core, ...counter.late])) out.push({ id: 'winning', name: 'En çok kazanan', note: 'Bu eşleşmede galibiyet oranı en yüksek sıra.', build: { ...w, reasons: {} } });
+    if (w && !w.thin && !same([...w.core, ...w.late], usual) && !same([...w.core, ...w.late], [...counter.core, ...counter.late])) out.push({ id: 'winning', name: NAMES.winning, note: 'Bu eşleşmede galibiyet oranı en yüksek sıra.', build: { ...w, reasons: {} } });
   }
   if (ids.length >= slots && real.length) {
     const both = (l) => { const v = rate(l); return v.dmg * v.life; }; const set = bestSet(ids, slots, items, both, real.slice(0, 1)); const v = rate(set);
-    if (v.life > base.life * 1.08) add({ id: 'sturdy', name: 'Dayanıklı', note: 'Hasarın bir kısmı yerine can ve direnç verir.' }, [real[0], ...sequence(set.slice(1), new Set(), items, (l) => both([real[0], ...l]))], popular.boots);
+    if (v.life > base.life * 1.08) add({ id: 'sturdy', name: NAMES.sturdy, note: 'Hasarın bir kısmı yerine can ve direnç verir.' }, [real[0], ...sequence(set.slice(1), new Set(), items, (l) => both([real[0], ...l]))], popular.boots);
   }
   return out;
 }
 const pickOf = (options, id) => options?.find((o) => o.id === id) || options?.[0] || null;
-module.exports = { buildOptions, pickOf, bestSet, measure, facts, styleOf, targetOf };
+module.exports = { NAMES, buildOptions, pickOf, bestSet, measure, facts, styleOf, targetOf };
