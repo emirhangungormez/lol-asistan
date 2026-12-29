@@ -1,0 +1,27 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; overflow: hidden; user-select: none; }
+body { font: 13px/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #ece9e2; font-variant-numeric: tabular-nums; padding: 4px; }
+#p { background: rgb(14 29 37 / .88); border: 1px solid rgb(255 255 255 / .12); border-radius: 8px; padding: 8px 10px; display: grid; gap: 7px; }
+#p:empty { display: none; }
+body.moving #p { border: 2px dashed #82c7f5; }
+.dim { color: #b4b9ba; font-size: 12px; }
+body.p-build { height: 100vh; display: flex; align-items: flex-end; } body.p-build #p { background: rgb(12 25 32 / .76); border-color: rgb(255 255 255 / .1); gap: 8px; min-width: 200px; text-shadow: 0 1px 2px #000; }
+.ready { color: #82c7f5; font-size: 12px; font-weight: 600; }
+.strip { display: flex; gap: 4px; align-items: center; margin: -4px -5px -2px; } .grip { flex: 1; display: flex; gap: 6px; align-items: center; height: 22px; padding: 0 4px; border-radius: 4px; cursor: move; font-size: 12px; color: #b4b9ba; white-space: nowrap; } .grip:hover { background: rgb(255 255 255 / .1); color: #ece9e2; } .dots { color: #8c9294; }
+.strip button { width: 24px; height: 22px; border: 0; border-radius: 4px; background: none; color: #b4b9ba; font: 13px/1 "Segoe UI Symbol", "Segoe UI", sans-serif; cursor: pointer; } .strip button:hover { background: rgb(255 255 255 / .16); color: #fff; } .strip button:last-child:hover { background: #ff8a7a; color: #1a0d0a; }
+.strip .reopen { width: auto; padding: 0 7px; font: 12px "Segoe UI", sans-serif; color: #82c7f5; }
+.mini { width: 20px; height: 20px; border-radius: 4px; } body.small #p { width: max-content; min-width: 0; padding: 6px 8px; } body.small .strip { margin: 0; } body.small .grip { color: #ece9e2; font-size: 13px; }
+.now { display: flex; gap: 8px; align-items: center; } .now strong { font-size: 13px; }
+.builds { display: grid; gap: 1px; margin: 0 -5px; } .opt { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 3px 5px 3px 8px; border: 0; border-radius: 6px; background: none; color: #d5d8d8; font: 12px/1.2 "Segoe UI Variable Text", "Segoe UI", sans-serif; text-align: left; text-shadow: inherit; cursor: pointer; }
+.opt:hover { background: rgb(255 255 255 / .1); } .opt.on { background: rgb(130 199 245 / .2); color: #fff; font-weight: 600; box-shadow: inset 3px 0 #82c7f5; } .detail { display: grid; gap: 5px; }
+.why { font-size: 12px; color: #d5d8d8; } .why b { color: #e9c46f; font-weight: 600; } body.p-build #p { max-width: 332px; background: rgb(12 25 32 / .76); }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .side { display: grid; gap: 1px; } .side.foe { justify-items: end; }
+.items { display: flex; gap: 2px; min-height: 20px; } .items img { width: 20px; height: 20px; border-radius: 3px; display: block; }
+.mini-side { display: inline-flex; gap: 9px; align-items: center; } .mini-side.foe { flex-direction: row-reverse; } .kda { color: #ece9e2; font-weight: 600; }
+.face { position: relative; } .face img { width: 24px; height: 24px; border-radius: 4px; display: block; box-shadow: 0 0 0 1.5px #82c7f5; } .foe .face img { box-shadow: 0 0 0 1.5px #ff8a7a; } .face b { position: absolute; right: -6px; bottom: -4px; background: #0a1820; border-radius: 3px; padding: 0 3px; font: 600 11px/13px Bahnschrift, sans-serif; color: #ece9e2; }
+.lead { flex: 1; text-align: center; font-size: 12.5px; font-weight: 600; padding: 0 8px; } .ahead { color: #82c7f5; } .behind { color: #ff8a7a; } .even { color: #d5d8d8; }
+body.p-duel { display: grid; justify-items: center; } body.p-duel #p { width: max-content; min-width: 320px; max-width: 372px; padding: 5px 8px; gap: 5px; background: rgb(12 25 32 / .8); } body.p-duel .strip { margin: 0; } body.p-duel .grip { height: 28px; color: #ece9e2; } body.p-duel .duel .dim { font-size: 11.5px; }
+.order { display: flex; gap: 3px; } .step img { width: 24px; height: 24px; border-radius: 5px; display: block; } .small .order { gap: 5px; } .small .step img { width: 30px; height: 30px; }
+.step.have img { opacity: .38; } .step.next img { box-shadow: 0 0 0 2px #e9c46f !important; }
+#p { border-color: rgb(214 236 244 / .14) !important; border-radius: 10px; } .face img { border-radius: 50%; object-view-box: inset(7%); } .face b { right: -7px; }
+.strip button { border-radius: 6px; } .step img { box-shadow: 0 0 0 1px rgb(214 236 244 / .16); } .items img { box-shadow: 0 0 0 1px rgb(214 236 244 / .14); }

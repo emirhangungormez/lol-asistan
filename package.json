@@ -1,0 +1,62 @@
+{
+  "name": "lol-asistan",
+  "productName": "LoL Asistan",
+  "version": "1.1.0",
+  "description": "LoL istemcisini izleyen counter, build ve rün asistanı",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test test/*.test.js",
+    "paketle": "electron-builder --win --publish never",
+    "yayinla": "node build/yayinla.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "author": "emirhangungormez",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/emirhangungormez/lol-asistan.git"
+  },
+  "build": {
+    "appId": "tr.lolasistan.app",
+    "productName": "LoL Asistan",
+    "files": [
+      "main.js",
+      "src/**",
+      "ui/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist/kurulum",
+      "buildResources": "build"
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "LoL-Asistan-Kurulum.${ext}",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "emirhangungormez",
+      "repo": "lol-asistan",
+      "releaseType": "release"
+    }
+  }
+}
